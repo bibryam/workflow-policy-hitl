@@ -1,0 +1,21 @@
+version: 1
+common:
+  appLogDestination: console
+  daprdLogDestination: console
+  logLevel: info
+apps:
+  - appID: orders
+    appDirPath: ./
+    appPort: 5401
+    appProtocol: http
+    command: ["python3", "-m", "uvicorn", "app_orders:app", "--host", "0.0.0.0", "--port", "5401"]
+  - appID: checkout
+    appDirPath: ./
+    appPort: 5402
+    appProtocol: http
+    command: ["python3", "-m", "uvicorn", "app_checkout:app", "--host", "0.0.0.0", "--port", "5402"]
+  - appID: analytics
+    appDirPath: ./
+    appPort: 5403
+    appProtocol: http
+    command: ["python3", "-m", "uvicorn", "app_analytics:app", "--host", "0.0.0.0", "--port", "5403"]

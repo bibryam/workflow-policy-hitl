@@ -1,0 +1,21 @@
+### Demo 1 (access policy) — checkout schedules a small order  -> ALLOWED
+POST http://localhost:5402/order
+Content-Type: application/json
+
+{ "id": "small-checkout", "amount": 50 }
+
+### Demo 1 — reporting schedules a small order  -> DENIED once orders-policy is applied
+POST http://localhost:5403/order
+Content-Type: application/json
+
+{ "id": "small-reporting", "amount": 50 }
+
+### Demo 2 (human-in-the-loop) — checkout starts a large order  -> PARKS on approval
+POST http://localhost:5402/order
+Content-Type: application/json
+
+{ "id": "big-order", "amount": 5000 }
+
+# Then approve/reject from the Catalyst UI, or:
+#   diagrid workflow raise-event --app-id orders --instance-id <id> \
+#     --event-name approval --data '"yes"'

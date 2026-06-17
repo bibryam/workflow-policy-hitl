@@ -1,0 +1,13 @@
+apiVersion: dapr.io/v1alpha1
+kind: WorkflowAccessPolicy
+metadata:
+  name: orders-policy
+scopes:
+  - orders
+spec:
+  rules:
+    - callers:
+        - appID: checkout
+      workflows:
+        - name: ProcessOrder
+          operations: [schedule]
