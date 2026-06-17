@@ -11,3 +11,11 @@ spec:
       workflows:
         - name: ProcessOrder
           operations: [schedule]
+      activities:
+        - name: CancelOrder
+        - name: "InitiateRefund*"
+    - callers:
+        - appID: analytics
+      workflows:
+        - name: GenerateOrderReport
+          operations: [schedule]

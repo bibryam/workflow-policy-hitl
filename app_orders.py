@@ -12,8 +12,8 @@ from fastapi import FastAPI
 
 # Large orders wait this long for a human approval; if it times out, escalate to a
 # manager who gets a much shorter window.
-APPROVAL_TIMEOUT = timedelta(seconds=260)
-MANAGER_TIMEOUT = timedelta(seconds=10)
+APPROVAL_TIMEOUT = timedelta(seconds=45)
+MANAGER_TIMEOUT = timedelta(seconds=60)
 
 wfr = wf.WorkflowRuntime()
 

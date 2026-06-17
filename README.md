@@ -26,7 +26,6 @@ human `approval` (`"yes"`/`"no"`); on timeout they escalate to a manager child w
 ## Setup
 
 ```bash
-cd workflow-policy-hitl
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
@@ -58,37 +57,52 @@ diagrid dev run -f dapr.yaml
 
 **Before (no policy): everyone can schedule.**
 ```bash
-curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"a","amount":50}'
-curl -X POST http://localhost:5403/order -H 'Content-Type: application/json' -d '{"id":"b","amount":50}'
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"A","amount":50}'
 ```
-Both complete — *anything in the mesh can charge a customer.*
 
-**Apply the policy (allow only checkout):**
 ```bash
-diagrid workflow access-policy create -f orders-policy.yaml --wait
+curl -X POST http://localhost:5403/order -H 'Content-Type: application/json' -d '{"id":"B","amount":50}'
 ```
+Both complete — *anything in the namespace can charge a customer.*
+
+**Lock all workflow APIs down:**
+```bash
+diagrid workflow access-policy create orders-policy
+```
+
+**Inspect the policy**
+```bash
+diagrid workflow access-policy get orders-policy -o yaml
+```
+
+
+**Try the same call after the policy is applied.**
+```bash
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"A","amount":50}'
+```
+
+
+**Update the policy (allow only checkout app to schedule workflows or activities):**
+```bash
+diagrid workflow access-policy update orders-policy --scopes orders --callers checkout
+```
+
 
 **After: checkout's order completes, analytics's is denied.** Both POSTs return `202` (each caller
 schedules its own workflow); the difference is what happens on the cross-app call to `orders`:
+
 ```bash
-curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"c","amount":50}'
-curl -X POST http://localhost:5403/order -H 'Content-Type: application/json' -d '{"id":"d","amount":50}'
-
-# checkout's CheckoutOrder COMPLETED; analytics's AnalyticsOrder FAILED (denied calling ProcessOrder on orders)
-diagrid workflow list --app-id checkout
-diagrid workflow list --app-id analytics
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"A","amount":50}'
 ```
-The denial shows up as `analytics`'s `AnalyticsOrder` **failing** on the cross-app call — error
-`access denied by workflow access policy` — visible in the Catalyst workflow graph (a
-`ChildWorkflowInstanceFailed` event), not as an HTTP error. checkout's run completes normally.
 
-**Encore (optional): add analytics, and it's instantly allowed.**
-Add `- appID: analytics` under `callers` in `orders-policy.yaml`, then:
+```bash
+curl -X POST http://localhost:5403/order -H 'Content-Type: application/json' -d '{"id":"B","amount":50}'
+```
+
+**Alternatively, create/update policies in YAML for more granular control:**
 ```bash
 diagrid apply -f orders-policy.yaml
 ```
-Revert the file afterwards to restore the deny.
-
 ## Demo 2 — Human-in-the-loop
 
 ```
@@ -106,10 +120,21 @@ Revert the file afterwards to restore the deny.
                                      └─ timeout → ✗ auto-rejected
 ```
 
-```bash
-# Start a large order from checkout. Its CheckoutOrder calls ProcessOrder on orders, which parks.
-curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"big-1","amount":5000}'
 
+
+# Start a large order from checkout. It requires approval
+```bash
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"big-1","amount":1000}'
+```
+```bash
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"big-2","amount":2000}'
+```
+```bash
+curl -X POST http://localhost:5402/order -H 'Content-Type: application/json' -d '{"id":"big-3","amount":3000}'
+```
+
+# Check workflow status and raise events
+```bash
 # Find the parked ProcessOrder instance on orders (RUNNING — waiting on "approval", up to 60s)
 diagrid workflow list --app-id orders
 
@@ -128,10 +153,4 @@ finishes too. Send `'"no"'` to see the reject path, or let both windows lapse to
 > **Note on scope:** In Dapr 1.18 only the `schedule` operation is enforced cross-app by access
 > policies. Raising the `approval` event is a self-operation on `orders`, so it is an operational
 > action (from the console/CLI), not a policy-gated cross-app call. The two demos stay separate.
-
-## Teardown
-
-```bash
-diagrid dev stop
-diagrid workflow access-policy delete orders-policy
-```
+ 
